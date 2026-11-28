@@ -21,8 +21,14 @@
 
 use super::{FixedUInt, MachineWord};
 use crate::machineword::ConstMachineWord;
+use const_num_traits::{BitPos16, HasBitPos, Personality, PowerOfTwo, PowerOfTwoOps};
 use const_num_traits::{CheckedAdd, ConstOne, One, Zero};
-use const_num_traits::{Personality, PowerOfTwo, PowerOfTwoOps};
+
+// The width is a product of generics, so the representation can't follow it;
+// `BitPos16` holds every width up to 65535 bits.
+impl<T: MachineWord, const N: usize, P: Personality> HasBitPos for FixedUInt<T, N, P> {
+    type BitPos = BitPos16;
+}
 
 impl<T: ConstMachineWord + MachineWord, const N: usize, P: Personality> FixedUInt<T, N, P> {
     /// Reconstructs the value `1 << p.exp()` proven by `p`. Symmetric

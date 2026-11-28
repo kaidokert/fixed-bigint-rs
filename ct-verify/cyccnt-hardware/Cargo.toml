@@ -19,7 +19,7 @@ carrier-u32x16 = []
 carrier-u8x32 = []
 
 [dependencies]
-const-num-traits = { version = "0.2", default-features = false, features = ["ct"] }
+const-num-traits = { version = "0.4.0", default-features = false, features = ["ct"] }
 cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 cortex-m-rt = "0.7"
 stm32f4xx-hal = { version = "0.22", features = ["stm32f407"] }
