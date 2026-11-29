@@ -117,6 +117,3 @@ num-traits = ["dep:num-traits", "dep:num-integer"]
 zeroize = ["dep:zeroize"]
 fast-div = []
 default = ["num-traits"]
-
-[patch.crates-io]
-const-num-traits = { git = "https://github.com/kaidokert/num-traits", tag = "v0.4.0-alpha.4" }
