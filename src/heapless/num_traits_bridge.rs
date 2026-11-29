@@ -49,8 +49,7 @@ impl<T: MachineWord, const CAP: usize, P: Personality> num_traits::ToPrimitive
     for HeaplessBigInt<T, CAP, P>
 {
     fn to_i64(&self) -> Option<i64> {
-        // Unsigned carrier: mirror `FixedUInt`, which never claims `i64`.
-        None
+        self.to_u64().and_then(|v| i64::try_from(v).ok())
     }
 
     fn to_u64(&self) -> Option<u64> {
@@ -83,8 +82,8 @@ impl<T: MachineWord, const CAP: usize, P: Personality> num_traits::ToPrimitive
 impl<T: MachineWord, const CAP: usize, P: Personality> num_traits::FromPrimitive
     for HeaplessBigInt<T, CAP, P>
 {
-    fn from_i64(_: i64) -> Option<Self> {
-        None
+    fn from_i64(input: i64) -> Option<Self> {
+        u64::try_from(input).ok().and_then(Self::from_u64)
     }
 
     fn from_u64(input: u64) -> Option<Self> {

@@ -15,7 +15,7 @@ impl<T: MachineWord, const N: usize, P: Personality> num_traits::ToPrimitive
     for FixedUInt<T, N, P>
 {
     fn to_i64(&self) -> Option<i64> {
-        None
+        self.to_u64().and_then(|v| i64::try_from(v).ok())
     }
     fn to_u64(&self) -> Option<u64> {
         let mut ret: u64 = 0;
@@ -53,8 +53,8 @@ impl<T: MachineWord, const N: usize, P: Personality> num_traits::ToPrimitive
 impl<T: MachineWord, const N: usize, P: Personality> num_traits::FromPrimitive
     for FixedUInt<T, N, P>
 {
-    fn from_i64(_: i64) -> Option<Self> {
-        None
+    fn from_i64(input: i64) -> Option<Self> {
+        u64::try_from(input).ok().and_then(Self::from_u64)
     }
     fn from_u64(input: u64) -> Option<Self> {
         // If max_value() fits in a u64, verify the input does not exceed it.
