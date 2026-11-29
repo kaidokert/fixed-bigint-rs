@@ -591,7 +591,8 @@ impl<T: MachineWord, const N: usize, P: Personality> FixedUInt<T, N, P> {
             *i = b'0';
         }
 
-        for (iter_words, &word) in self.array.iter().enumerate() {
+        for iter_words in 0..self.array.len() {
+            let word = self.array[iter_words];
             let mut encoded = [0u8; LONGEST_WORD_IN_BITS / 4];
             let encode_slice = &mut encoded[0..word_size * 2];
             let mut wordbytes = word.to_le_bytes();
