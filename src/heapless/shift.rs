@@ -65,7 +65,7 @@ fn shl_wp<T: MachineWord, const CAP: usize, P: Personality>(
 /// value.len` (the top limbs zero-fill rather than the `len` shrinking as the
 /// `Nct` `Shr` operator does). Public-only, like [`shl_wp`]; a secret amount
 /// goes through [`const_shr_ct`].
-fn shr_wp<T: MachineWord, const CAP: usize, P: Personality>(
+pub(super) fn shr_wp<T: MachineWord, const CAP: usize, P: Personality>(
     value: HeaplessBigInt<T, CAP, P>,
     bits: usize,
 ) -> HeaplessBigInt<T, CAP, P> {

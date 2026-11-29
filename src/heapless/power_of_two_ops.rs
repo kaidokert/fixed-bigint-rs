@@ -1,17 +1,3 @@
-//! `const_num_traits::IsPowerOfTwo` / `NextPowerOfTwo` for `HeaplessBigInt`.
-//!
-//! `is_power_of_two` is personality-generic (the Ct arm is `black_box`-guarded,
-//! no branch). `NextPowerOfTwo` is implemented for both personalities: the
-//! `Nct` arm branches on overflow (panic / wrap-to-zero); the `Ct` arm is
-//! constant-time — the `1 << bits` shift by a secret `bits` goes through the
-//! [`ct_shl`](super::shift::ct_shl) barrel shifter (a plain `<<` would leak the
-//! magnitude), and the overflow/zero selects use [`ct_select`]. Both arms share
-//! the value-based `checked_next_pow2` helper; `checked_next_power_of_two`
-//! itself stays branchful (its `Option` reveals the overflow bit) — not CT,
-//! same caveat as FixedUInt — so Ct callers use `next`/`wrapping`.
-//!
-//! Result width is the operand width: `one` is widened before the shift so the
-
 //! `PowerOfTwoOps` for `HeaplessBigInt`.
 //!
 //! The proof's exponent is not tied to the operand's width, so every op works
@@ -22,8 +8,11 @@
 
 use super::HeaplessBigInt;
 use super::arith::max_at_len;
+use super::shift::shr_wp;
 use crate::MachineWord;
-use const_num_traits::{BitPos16, HasBitPos, Personality, PowerOfTwo, PowerOfTwoOps, Zero};
+use const_num_traits::{
+    BitPos16, HasBitPos, Personality, PersonalityTag, PowerOfTwo, PowerOfTwoOps, Zero,
+};
 
 // The width varies by value; `BitPos16` holds every position up to 65535 bits.
 impl<T: MachineWord, const CAP: usize, P: Personality> HasBitPos for HeaplessBigInt<T, CAP, P> {
@@ -42,7 +31,11 @@ impl<T: MachineWord, const CAP: usize, P: Personality> PowerOfTwoOps for Heaples
     type Output = Self;
 
     fn div_pow2(self, p: PowerOfTwo<Self>) -> Self {
-        self >> p.exp() as usize
+        // Nct `>>` drops whole limbs from `len`; Ct `>>` keeps it.
+        match P::TAG {
+            PersonalityTag::Ct => self >> p.exp() as usize,
+            PersonalityTag::Nct => shr_wp(self, p.exp() as usize),
+        }
     }
 
     fn rem_pow2(self, p: PowerOfTwo<Self>) -> Self {
@@ -97,6 +90,18 @@ mod tests {
             H::from(u64::MAX - 20).next_multiple_of_pow2(p16),
             H::from(u64::MAX - 15)
         );
+    }
+
+    #[test]
+    fn div_keeps_operand_width() {
+        let p32 = PowerOfTwo::new_checked(H::from(1u64 << 32)).unwrap();
+        let v = H::from(u64::MAX);
+        assert_eq!(v.div_pow2(p32).len(), v.len());
+        assert_eq!(v.div_pow2(p32), H::from(u32::MAX));
+        let p40 = PowerOfTwo::new_checked(H::from(1u64 << 40)).unwrap();
+        assert_eq!(H::from(100u32).div_pow2(p40).len(), 1);
+        let c32 = PowerOfTwo::new_checked(HCt::from(1u64 << 32)).unwrap();
+        assert_eq!(HCt::from(u64::MAX).div_pow2(c32).len(), 2);
     }
 
     #[test]
