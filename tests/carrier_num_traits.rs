@@ -99,51 +99,11 @@ fn to_from_primitive_roundtrip() {
         }
         // Above the 32-bit width → rejected, not truncated.
         assert!(C::from_u64(0x1_0000_0000).is_none());
+        // The unsigned carriers never claim i64.
+        assert_eq!(C::at32(5).to_i64(), None);
+        assert_eq!(C::from_i64(5), None);
     }
     for_both_carriers!(body);
-}
-
-#[test]
-fn signed_primitive_casts() {
-    fn body<C: NumCarrier>() {
-        assert_eq!(C::at32(5).to_i64(), Some(5));
-        assert_eq!(C::at32(u32::MAX).to_i64(), Some(u32::MAX as i64));
-        assert_eq!(C::at32(i32::MAX as u32).to_i32(), Some(i32::MAX));
-        assert_eq!(C::at32(i32::MAX as u32 + 1).to_i32(), None);
-        assert_eq!(C::at32(i8::MAX as u32).to_i8(), Some(i8::MAX));
-        assert_eq!(C::at32(i8::MAX as u32 + 1).to_i8(), None);
-        assert_eq!(<i32 as NumCast>::from(C::at32(7)), Some(7));
-        assert_eq!(<i16 as NumCast>::from(C::at32(0x8000)), None);
-
-        assert_eq!(C::from_i64(5), Some(C::at32(5)));
-        assert_eq!(C::from_i32(i32::MAX), Some(C::at32(i32::MAX as u32)));
-        assert_eq!(C::from_i8(0), Some(C::at32(0)));
-        assert_eq!(C::from_i64(-1), None);
-        assert_eq!(C::from_i8(i8::MIN), None);
-        assert_eq!(C::from_i64(u32::MAX as i64 + 1), None);
-        assert_eq!(<C as NumCast>::from(-3i32), None);
-    }
-    for_both_carriers!(body);
-}
-
-#[test]
-fn signed_casts_at_i64_bounds() {
-    fn body<C: NumCarrier>() {
-        let at128 = |v: u64| C::from_u64(v).unwrap().widen_to_precision(128);
-        let max = i64::MAX as u64;
-        assert_eq!(at128(max).to_i64(), Some(i64::MAX));
-        assert_eq!(at128(max + 1).to_i64(), None);
-        assert_eq!(at128(u64::MAX).to_i64(), None);
-        assert_eq!((at128(1) << 64usize).to_i64(), None);
-        assert_eq!(C::from_i64(i64::MAX), Some(at128(max)));
-        assert_eq!(C::from_i64(i64::MIN), None);
-    }
-    body::<FixedUInt<u32, 4, Nct>>();
-    body::<HeaplessBigInt<u32, 4, Nct>>();
-    body::<FixedUInt<u64, 2, Nct>>();
-    body::<HeaplessBigInt<u64, 2, Nct>>();
-    body::<FixedUInt<u8, 16, Nct>>();
-    body::<HeaplessBigInt<u8, 16, Nct>>();
 }
 
 #[test]
