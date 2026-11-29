@@ -35,7 +35,7 @@ cios = ["fixed-bigint/cios", "ct-workload/cios", "dep:modmath-cios"]
 fixed-bigint = { path = "../.." }
 ct-workload = { path = "../ct-workload" }
 modmath-cios = { version = "0.1.2", default-features = false, optional = true }
-const-num-traits = { version = "0.2.1", default-features = false, features = ["ct"] }
+const-num-traits = { version = "0.4.0", default-features = false, features = ["ct"] }
 num-integer = { version = "0.1", default-features = false }
 subtle = { version = "2.6", default-features = false }
 krabi-caliper = { version = "0.4.2", features = ["ctgrind"], optional = true }

@@ -96,6 +96,7 @@ mod num_traits_bridge;
 mod parity;
 mod pow;
 mod power_of_two;
+mod power_of_two_ops;
 mod prim_bits;
 #[cfg(feature = "num-traits")]
 mod prim_int;
