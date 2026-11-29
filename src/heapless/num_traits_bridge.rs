@@ -61,10 +61,11 @@ impl<T: MachineWord, const CAP: usize, P: Personality> num_traits::ToPrimitive
         // Anything set above bit 63 overflows a u64. Limbs beyond `len` are
         // zero by the zero-tail invariant, so scanning `iter_limit..len`
         // is enough.
-        for i in iter_limit..len {
-            if !super::is_zero(&self.limbs[i]) {
-                return None;
-            }
+        if self.limbs[iter_limit..len]
+            .iter()
+            .any(|w| !super::is_zero(w))
+        {
+            return None;
         }
         let mut ret: u64 = 0;
         for (i, word) in self.limbs.iter().take(iter_limit).enumerate() {
