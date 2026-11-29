@@ -15,7 +15,7 @@ jobs:
       matrix:
         # "z" is the pinned profile; downstream deployments build at "s".
         opt: ["s", "z"]
-    uses: kaidokert/krabi-caliper-rs/.github/workflows/hw-ct.yml@hw-ct-v1
+    uses: kaidokert/krabi-caliper-rs/.github/workflows/hw-ct.yml@hw-ct-v2
     with:
       invocation-name: fixed-bigint-opt-${{ matrix.opt }}
       campaigns-json: '["fixed-bigint-jtrace-f407"]'
