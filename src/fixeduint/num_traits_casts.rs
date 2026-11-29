@@ -24,10 +24,8 @@ impl<T: MachineWord, const N: usize, P: Personality> num_traits::ToPrimitive
         let iter_limit = core::cmp::min(8 / Self::WORD_SIZE, N);
 
         // Overflow check: any remaining higher limbs must be zero
-        for i in iter_limit..N {
-            if self.array[i] != T::zero() {
-                return None;
-            }
+        if self.array[iter_limit..].iter().any(|w| *w != T::zero()) {
+            return None;
         }
 
         for (i, word) in self.array.iter().take(iter_limit).enumerate() {
