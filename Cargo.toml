@@ -119,4 +119,4 @@ fast-div = []
 default = ["num-traits"]
 
 [patch.crates-io]
-const-num-traits = { git = "https://github.com/kaidokert/num-traits", tag = "v0.4.0-alpha.3" }
+const-num-traits = { git = "https://github.com/kaidokert/num-traits", tag = "v0.4.0-alpha.4" }

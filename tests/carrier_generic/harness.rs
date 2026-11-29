@@ -17,10 +17,10 @@ pub(crate) use const_num_traits::{
     DepositBits, DivCeil, Euclid, ExtractBits, FunnelShl, FunnelShr, HighestOne, Ilog, Ilog2,
     Ilog10, IsPowerOfTwo, IsolateHighestOne, IsolateLowestOne, Isqrt, LowestOne, Midpoint,
     MultipleOf, Nct, NextMultipleOf, NextPowerOfTwo, One, OverflowingAdd, OverflowingMul,
-    OverflowingShl, OverflowingShr, OverflowingSub, Parity, PrimBits, SaturatingAdd, SaturatingMul,
-    SaturatingSub, ShlExact, ShrExact, StrictAdd, StrictDiv, StrictMul, StrictPow, StrictRem,
-    StrictShl, StrictShr, StrictSub, UnboundedShl, UnboundedShr, WithPrecision, WrappingAdd,
-    WrappingMul, WrappingShl, WrappingShr, WrappingSub, Zero,
+    OverflowingShl, OverflowingShr, OverflowingSub, Parity, PowerOfTwo, PowerOfTwoOps, PrimBits,
+    SaturatingAdd, SaturatingMul, SaturatingSub, ShlExact, ShrExact, StrictAdd, StrictDiv,
+    StrictMul, StrictPow, StrictRem, StrictShl, StrictShr, StrictSub, UnboundedShl, UnboundedShr,
+    WithPrecision, WrappingAdd, WrappingMul, WrappingShl, WrappingShr, WrappingSub, Zero,
 };
 pub(crate) use core::ops::{
     Add, AddAssign, BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Div, DivAssign,
@@ -95,6 +95,7 @@ pub(crate) trait Carrier:
     + Midpoint<Output = Self>
     + IsPowerOfTwo
     + NextPowerOfTwo<Output = Self>
+    + PowerOfTwoOps<Output = Self>
     + MultipleOf
     + NextMultipleOf<Output = Self>
     + Isqrt<Output = Self>

@@ -215,6 +215,70 @@ fn power_of_two_and_multiples() {
 }
 
 #[test]
+fn power_of_two_proof_ops() {
+    fn body<C: Carrier>() {
+        let proof = |v: u32| PowerOfTwo::new_checked(C::from_u32(v)).unwrap();
+        assert!(PowerOfTwo::new_checked(C::from_u32(0)).is_none());
+        assert!(PowerOfTwo::new_checked(C::from_u32(12)).is_none());
+        assert_eq!(proof(1).exp(), 0);
+        assert_eq!(proof(0x8000_0000).exp(), 31);
+
+        let p16 = proof(16);
+        assert_eq!(
+            PowerOfTwoOps::div_pow2(C::from_u32(100), p16),
+            C::from_u32(6)
+        );
+        assert_eq!(
+            PowerOfTwoOps::rem_pow2(C::from_u32(100), p16),
+            C::from_u32(4)
+        );
+        assert!(PowerOfTwoOps::is_multiple_of_pow2(C::from_u32(96), p16));
+        assert!(!PowerOfTwoOps::is_multiple_of_pow2(C::from_u32(100), p16));
+        assert_eq!(
+            PowerOfTwoOps::next_multiple_of_pow2(C::from_u32(100), p16),
+            C::from_u32(112)
+        );
+        assert_eq!(
+            PowerOfTwoOps::next_multiple_of_pow2(C::from_u32(96), p16),
+            C::from_u32(96)
+        );
+        assert_eq!(
+            PowerOfTwoOps::checked_next_multiple_of_pow2(C::from_u32(MAX32), p16),
+            None
+        );
+
+        let p1 = proof(1);
+        assert_eq!(
+            PowerOfTwoOps::div_pow2(C::from_u32(MAX32), p1),
+            C::from_u32(MAX32)
+        );
+        assert_eq!(
+            PowerOfTwoOps::rem_pow2(C::from_u32(MAX32), p1),
+            C::from_u32(0)
+        );
+
+        let top = proof(0x8000_0000);
+        assert_eq!(
+            PowerOfTwoOps::div_pow2(C::from_u32(MAX32), top),
+            C::from_u32(1)
+        );
+        assert_eq!(
+            PowerOfTwoOps::rem_pow2(C::from_u32(MAX32), top),
+            C::from_u32(0x7fff_ffff)
+        );
+        assert_eq!(
+            PowerOfTwoOps::checked_next_multiple_of_pow2(C::from_u32(1), top),
+            Some(C::from_u32(0x8000_0000))
+        );
+        assert_eq!(
+            PowerOfTwoOps::checked_next_multiple_of_pow2(C::from_u32(0x8000_0001), top),
+            None
+        );
+    }
+    for_both_carriers!(body);
+}
+
+#[test]
 fn isqrt_and_ilogs() {
     fn body<C: Carrier>() {
         // isqrt: floor square root.
