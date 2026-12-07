@@ -501,28 +501,20 @@ c0nst::c0nst! {
     ) -> [T; N] {
         let word_size = core::mem::size_of::<T>();
         let mut ret: [T; N] = [T::zero(); N];
-        let capacity_bytes = N * word_size;
-        let total_bytes = if bytes.len() < capacity_bytes { bytes.len() } else { capacity_bytes };
-
-        // For consistent truncation semantics with from_le_bytes, always take the
-        // least significant bytes (rightmost bytes in big-endian representation)
-        let start_offset = if bytes.len() > capacity_bytes {
-            bytes.len() - capacity_bytes
-        } else {
-            0
-        };
-
-        let mut byte_index = 0;
-        while byte_index < total_bytes {
-            // Take bytes from the end of the input (least significant in BE)
-            let be_byte_index = start_offset + total_bytes - 1 - byte_index;
-            let word_index = byte_index / word_size;
-            let byte_in_word = byte_index % word_size;
-
-            let byte_value: T = <T as core::convert::From<u8>>::from(bytes[be_byte_index]);
-            let shifted_value = byte_value.shl(byte_in_word * 8);
-            ret[word_index] = ret[word_index].bitor(shifted_value);
-            byte_index += 1;
+        let mut limbs = ret.as_mut_slice();
+        let mut remaining = bytes;
+        while let Some((word, rest)) = limbs.split_first_mut() {
+            let mut shift = 0;
+            while shift < word_size * 8 {
+                let Some((&byte, rest)) = remaining.split_last() else {
+                    return ret;
+                };
+                let value: T = <T as core::convert::From<u8>>::from(byte);
+                *word = word.bitor(value.shl(shift));
+                remaining = rest;
+                shift += 8;
+            }
+            limbs = rest;
         }
         ret
     }
