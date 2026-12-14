@@ -57,8 +57,8 @@ fn ct_variant_has_constant_time_eq() {
 
 #[test]
 fn ct_variant_has_conditional_select() {
-    let a: FixedUInt<u32, 4, Ct> = FixedUInt::<u32, 4, Nct>::from([0xAAu32, 0, 0, 0]).into();
-    let b: FixedUInt<u32, 4, Ct> = FixedUInt::<u32, 4, Nct>::from([0xBBu32, 0, 0, 0]).into();
+    let a: FixedUInt<u32, 4, Ct> = FixedUInt::<u32, 4, Nct>::from([0xAA, 1, 0, u32::MAX]).into();
+    let b: FixedUInt<u32, 4, Ct> = FixedUInt::<u32, 4, Nct>::from([0xBB, 2, u32::MAX, 0]).into();
     let pick_a = <FixedUInt<u32, 4, Ct> as ConditionallySelectable>::conditional_select(
         &a,
         &b,

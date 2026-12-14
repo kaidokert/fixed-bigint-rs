@@ -332,13 +332,9 @@ impl<T: MachineWord + subtle::ConditionallySelectable, const N: usize>
     subtle::ConditionallySelectable for FixedUInt<T, N, Ct>
 {
     fn conditional_select(a: &Self, b: &Self, choice: subtle::Choice) -> Self {
-        let mut array = a.array;
-        let mut i = 0;
-        while i < N {
-            array[i] = T::conditional_select(&a.array[i], &b.array[i], choice);
-            i += 1;
-        }
-        FixedUInt::from_array(array)
+        FixedUInt::from_array(core::array::from_fn(|i| {
+            T::conditional_select(&a.array[i], &b.array[i], choice)
+        }))
     }
 }
 
