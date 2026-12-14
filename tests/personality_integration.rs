@@ -399,6 +399,21 @@ fn shl_works_under_both_personalities() {
 }
 
 #[test]
+fn ct_right_shift_handles_every_count_bit() {
+    // At 24 bits, shifts 24..32 clear the value by combining smaller layers.
+    let value: FixedUInt<u8, 3, Nct> = FixedUInt::from([0x12u8, 0x34, 0xF6]);
+    let ct: FixedUInt<u8, 3, Ct> = value.into();
+    for shift in 0usize..32 {
+        assert_eq!((ct >> shift).forget_ct(), value >> shift, "shift={shift}");
+    }
+    for k in 5..usize::BITS {
+        let shift = 1usize << k;
+        assert!((ct >> shift).forget_ct().is_zero(), "shift={shift}");
+    }
+    assert!((ct >> usize::MAX).forget_ct().is_zero());
+}
+
+#[test]
 fn shl_shr_u32_overflow_returns_zero() {
     // Shl<u32>/Shr<u32> previously did `bits as usize`, truncating on
     // 16-bit-usize targets. The fix routes through normalize_shift_amount.

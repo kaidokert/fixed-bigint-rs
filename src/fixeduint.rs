@@ -902,8 +902,9 @@ c0nst::c0nst! {
         }
     }
 
-    /// CT variant of `const_shr_impl`: barrel shifter, mirror of
-    /// `const_shl_ct`. See that helper for the design rationale.
+    /// CT right shift. Use the barrel shifter from `const_shl_ct` for
+    /// layers that can retain bits, then combine the layers that clear
+    /// the entire value. Both loop bounds depend only on public widths.
     pub(crate) c0nst fn const_shr_ct<
         T: [c0nst] ConstMachineWord + MachineWord,
         const N: usize,
@@ -919,7 +920,8 @@ c0nst::c0nst! {
         // in range.
         let layers = core::mem::size_of::<usize>() * 8;
         let mut k = 0;
-        while k < layers {
+        // Compare whole limbs to avoid overflowing N * WORD_BITS.
+        while k < layers && (1usize << k) / FixedUInt::<T, N, P>::WORD_BITS < N {
             let amount = 1usize << k;
             let mut shifted = *target;
             const_shr_impl(&mut shifted, amount);
@@ -936,6 +938,21 @@ c0nst::c0nst! {
                 i += 1;
             }
             k += 1;
+        }
+
+        // Any remaining count bit selects zero. Keep the count bits opaque
+        // as above and apply a single mask to all limbs.
+        let mut clear = 0u8;
+        while k < layers {
+            clear |= core::hint::black_box(((bits >> k) & 1) as u8);
+            k += 1;
+        }
+        let keep = <T as core::convert::From<u8>>::from(core::hint::black_box(clear ^ 1));
+        let mask = <T as core::ops::Mul>::mul(keep, <T as Bounded>::max_value());
+        let mut i = 0;
+        while i < N {
+            target.array[i] = <T as core::ops::BitAnd>::bitand(target.array[i], mask);
+            i += 1;
         }
     }
 
