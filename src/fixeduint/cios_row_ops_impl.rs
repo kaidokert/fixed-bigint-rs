@@ -24,10 +24,10 @@
 use super::{FixedUInt, MachineWord};
 use const_num_traits::{CarryingAdd, CarryingMul, ConstZero, Personality, PersonalityTag};
 
-// At opt-level="z", LLVM can outline the CT multiply-add into a call
-// per limb. Using slices lets different widths share one loop per word
-// type, with one call per row. Both slices have the same public length N.
-// The Nct path benefits from keeping N visible to the optimizer.
+// At opt-level "z", LLVM can turn the Ct multiply-add into a call per
+// limb. Keeping the slice loops out of line lets all widths of a word
+// type share one loop per operation, with a single call per row.
+// Nct benefits from a compile-time loop bound.
 #[inline(never)]
 fn accumulate<T>(scalar: T, factors: &[T], words: &mut [T], mut carry: T) -> T
 where
@@ -41,7 +41,6 @@ where
     carry
 }
 
-// The caller handles word zero and folds the final carry into acc_hi.
 #[inline(never)]
 fn shift<T>(scalar: T, factors: &[T], words: &mut [T], mut carry: T) -> T
 where

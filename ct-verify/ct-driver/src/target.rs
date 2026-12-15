@@ -194,11 +194,9 @@ const HELPER_ALLOWLIST: &[&str] = &[
     // bound survives. Reached by the `carrying_mul` fixtures.
     r"fixed_bigint9fixeduint23extended_precision_impl14schoolbook_mul",
     r"fixed_bigint9fixeduint23extended_precision_impl126.*carrying_mul",
-    // FixedUInt CIOS rows loop over public N. The Ct helpers take two
-    // slices of length N. Their zip/min checks, entry guards and loop
-    // exits depend only on those lengths and the index. The caller folds
-    // the final carry (see the AVR u8 exception below). The cios fixtures
-    // taint scalar, carry and accumulator under ctgrind.
+    // Both slices have public length N, so length comparisons and loop
+    // bounds are independent of the limb values. The ctgrind fixtures
+    // taint both arrays, the scalar and the carry to catch value branches.
     r"fixed_bigint9fixeduint17cios_row_ops_impl.*mul_acc",
     r"^_ZN12fixed_bigint9fixeduint17cios_row_ops_impl(?:10accumulate|5shift)17h[0-9a-f]{16}E$",
     // ct_checked_pow's square-and-multiply ladder iterates u32::BITS
@@ -471,8 +469,8 @@ pub fn excluded_fixtures(triple: &str) -> &'static [&'static str] {
             r"__u64__",
             // Accumulator-to-bool branch in the equality family.
             r"^ct_fix__H?A__(?:eq|is_one|is_zero)__",
-            // At opt-level s, AVR lowers the final u8 acc_hi + carry
-            // overflow to cp/brlo. Keep the u32 shift row covered.
+            // At opt-level "s", AVR emits cp/brlo on overflow of the
+            // final u8 sum (acc_hi + carry).
             r"^ct_fix__C__cios_mul_acc_shift_row__u8__N16$",
             // Carry/borrow chains.
             r"^ct_fix__C__(?:borrowing_sub|carrying_add|overflowing_sub|wrapping_add|wrapping_sub|cios_mul_acc_row)__",
