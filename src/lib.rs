@@ -62,7 +62,9 @@
 //! control flow, such as division, `ilog`, `isqrt` and string parsing, so
 //! using them is a compile error. On targets without a conditional-select
 //! instruction (Cortex-M0, AVR, and `u64` limbs on 32-bit RISC-V), some
-//! operations are not covered by the constant-time checks.
+//! operations are not covered by the constant-time checks. On AVR,
+//! `FixedUInt` with `u8` limbs can branch on the final carry in
+//! `CiosRowOps::mul_acc_shift_row` at opt-level `"s"`.
 
 /// Fixed-size big integer implementation
 pub mod fixeduint;
