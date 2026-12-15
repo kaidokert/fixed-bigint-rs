@@ -149,6 +149,7 @@ macro_rules! emit_asym_subtle_cond_select {
 emit_asym_subtle_cond_select!(ct_fix__ASYM__subtle_cond_select__u8__N16, u8, 16);
 emit_asym_subtle_cond_select!(ct_fix__ASYM__subtle_cond_select__u16__N16, u16, 16);
 emit_asym_subtle_cond_select!(ct_fix__ASYM__subtle_cond_select__u32__N4, u32, 4);
+emit_asym_subtle_cond_select!(ct_fix__ASYM__subtle_cond_select__u32__N8, u32, 8);
 emit_asym_subtle_cond_select!(ct_fix__ASYM__subtle_cond_select__u32__N16, u32, 16);
 emit_asym_subtle_cond_select!(ct_fix__ASYM__subtle_cond_select__u64__N4, u64, 4);
 

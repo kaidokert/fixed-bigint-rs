@@ -74,6 +74,16 @@ fn ct_variant_has_conditional_select() {
 }
 
 #[test]
+fn ct_select_uses_every_limb_of_a_256_bit_value() {
+    let a = FixedUInt::<u32, 8, Ct>::from([0, 1, 2, 3, 4, 5, 6, 7]);
+    let b = FixedUInt::<u32, 8, Ct>::from([8, 9, 10, 11, 12, 13, 14, u32::MAX]);
+    for (bit, expected) in [(0, a), (1, b)] {
+        let selected = FixedUInt::conditional_select(&a, &b, Choice::from(bit));
+        assert_eq!(selected.words(), expected.words());
+    }
+}
+
+#[test]
 fn nct_variant_does_not_have_constant_time_eq() {
     // The following SHOULD fail to compile if uncommented — Nct lacks the
     // subtle impls by design:
