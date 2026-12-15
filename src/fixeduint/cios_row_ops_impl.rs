@@ -22,8 +22,41 @@
 #![cfg(feature = "cios")]
 
 use super::{FixedUInt, MachineWord};
-use const_num_traits::Personality;
-use const_num_traits::{CarryingAdd, CarryingMul, ConstZero};
+use const_num_traits::{CarryingAdd, CarryingMul, ConstZero, Personality, PersonalityTag};
+
+// At opt-level="z", LLVM can outline the CT multiply-add into a call
+// per limb. Using slices lets different widths share one loop per word
+// type, with one call per row. Both slices have the same public length N.
+// The Nct path benefits from keeping N visible to the optimizer.
+#[inline(never)]
+fn accumulate<T>(scalar: T, factors: &[T], words: &mut [T], mut carry: T) -> T
+where
+    T: MachineWord + CarryingMul<Unsigned = T, Output = T>,
+{
+    for (&factor, word) in factors.iter().zip(words) {
+        let (lo, hi) = CarryingMul::carrying_mul_add(scalar, factor, *word, carry);
+        *word = lo;
+        carry = hi;
+    }
+    carry
+}
+
+// The caller handles word zero and folds the final carry into acc_hi.
+#[inline(never)]
+fn shift<T>(scalar: T, factors: &[T], words: &mut [T], mut carry: T) -> T
+where
+    T: MachineWord + CarryingMul<Unsigned = T, Output = T>,
+{
+    let end = factors.len().min(words.len());
+    let mut j = 1;
+    while j < end {
+        let (lo, hi) = CarryingMul::carrying_mul_add(scalar, factors[j], words[j], carry);
+        words[j - 1] = lo;
+        carry = hi;
+        j += 1;
+    }
+    carry
+}
 
 impl<T, const N: usize, P: Personality> modmath_cios::CiosRowOps for FixedUInt<T, N, P>
 where
@@ -50,6 +83,9 @@ where
 
     /// `acc += scalar * multiplicand`. Returns the carry-out word.
     fn mul_acc_row(scalar: T, multiplicand: &Self, acc: &mut Self, carry_in: T) -> T {
+        if matches!(P::TAG, PersonalityTag::Ct) {
+            return accumulate(scalar, &multiplicand.array, &mut acc.array, carry_in);
+        }
         let mut carry = carry_in;
         let mut j = 0;
         while j < N {
@@ -76,13 +112,21 @@ where
         );
 
         // Remaining words: shift down by one position.
-        let mut j = 1;
-        while j < N {
-            let (lo, hi) =
-                CarryingMul::carrying_mul_add(scalar, multiplicand.array[j], acc.array[j], carry);
-            acc.array[j - 1] = lo;
-            carry = hi;
-            j += 1;
+        if matches!(P::TAG, PersonalityTag::Ct) {
+            carry = shift(scalar, &multiplicand.array, &mut acc.array, carry);
+        } else {
+            let mut j = 1;
+            while j < N {
+                let (lo, hi) = CarryingMul::carrying_mul_add(
+                    scalar,
+                    multiplicand.array[j],
+                    acc.array[j],
+                    carry,
+                );
+                acc.array[j - 1] = lo;
+                carry = hi;
+                j += 1;
+            }
         }
 
         // Fold acc_hi + carry into acc[N-1].
@@ -183,9 +227,30 @@ mod tests {
     }
 
     #[test]
-    fn ct_personality_uses_same_body() {
-        // Both personalities must produce identical numeric results —
-        // the impl is uniform and this pins that invariant.
+    fn ct_rows_propagate_max_carry() {
+        fn check<const N: usize>() {
+            let max = u32::MAX;
+            let mult = FixedUInt::<u32, N, Ct>::from_array([max; N]);
+            let mut acc = mult;
+            let carry = CiosRowOps::mul_acc_row(max, &mult, &mut acc, max);
+            assert_eq!(acc.array, [max; N]);
+            assert_eq!(carry, max);
+
+            let overflow = CiosRowOps::mul_acc_shift_row(max, &mult, &mut acc, max);
+            let mut expected = [max; N];
+            expected[N - 1] = max - 1;
+            assert_eq!(acc.array, expected);
+            assert_eq!(overflow, 1);
+        }
+
+        check::<1>();
+        check::<8>();
+        check::<12>();
+        check::<16>();
+    }
+
+    #[test]
+    fn mul_acc_row_ct_matches_nct() {
         let mult_n = U16Nct::from(0x10u16);
         let mut acc_n = U16Nct::from(0x20u16);
         let c_n = <U16Nct as CiosRowOps>::mul_acc_row(0x3, &mult_n, &mut acc_n, 0);
