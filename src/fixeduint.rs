@@ -371,7 +371,8 @@ impl<T: MachineWord + subtle::ConstantTimeEq + subtle::ConstantTimeGreater, cons
             carry = sum >> Self::WORD_BITS;
             i += 1;
         }
-        subtle::Choice::from((carry != T::DoubleWord::ZERO) as u8)
+        // The carry is already 0 or 1. Comparing it with zero can introduce a branch.
+        subtle::Choice::from(T::from_double(carry).to_le_bytes().as_ref()[0])
     }
 }
 

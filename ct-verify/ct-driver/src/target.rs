@@ -250,7 +250,6 @@ const HELPER_ALLOWLIST: &[&str] = &[
     // mangling the bitwise / num_traits impls above use.
     r"fixed_bigint\.\.fixeduint\.\.FixedUInt.*subtle\.\.ConditionallySelectable",
     r"fixed_bigint\.\.fixeduint\.\.FixedUInt.*subtle\.\.ConstantTimeEq",
-    r"fixed_bigint\.\.fixeduint\.\.FixedUInt.*subtle\.\.ConstantTimeGreater",
     // subtle's primitive u32 ct_gt: loop bound is u32::BITS = 32.
     r"\$LT\$u32\$u20\$as\$u20\$subtle\.\.ConstantTimeGreater\$GT\$5ct_gt",
     // subtle's slice `<[T] as ConstantTimeEq>::ct_eq`: iterates the
