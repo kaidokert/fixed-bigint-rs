@@ -362,17 +362,13 @@ impl<T: MachineWord + subtle::ConstantTimeEq + subtle::ConstantTimeGreater, cons
     subtle::ConstantTimeGreater for FixedUInt<T, N, Ct>
 {
     fn ct_gt(&self, other: &Self) -> subtle::Choice {
-        let mut gt = subtle::Choice::from(0u8);
-        let mut undecided = subtle::Choice::from(1u8);
-        let mut i = N;
-        while i > 0 {
-            i -= 1;
-            let gt_here = self.array[i].ct_gt(&other.array[i]);
-            let eq_here = self.array[i].ct_eq(&other.array[i]);
-            gt |= undecided & gt_here;
-            undecided &= eq_here;
+        // Subtract from other, least significant limb first. The final borrow
+        // is set exactly when other < self.
+        let mut borrow = false;
+        for i in 0..N {
+            borrow = BorrowingSub::borrowing_sub(other.array[i], self.array[i], borrow).1;
         }
-        gt
+        subtle::Choice::from(borrow as u8)
     }
 }
 

@@ -270,15 +270,19 @@ fn ct_variant_supports_constant_time_less() {
 }
 
 #[test]
-fn ct_compare_decides_on_high_limb_first() {
-    // Demonstrates correctness of the high-to-low scan: the decision
-    // is locked by the first differing limb, even if a lower limb
-    // would have suggested the opposite ordering.
+fn ct_compare_high_limb_outweighs_low_limb() {
     let a: FixedUInt<u8, 4, Ct> = FixedUInt::<u8, 4, Nct>::from([255u8, 0, 0, 1]).into();
     let b: FixedUInt<u8, 4, Ct> = FixedUInt::<u8, 4, Nct>::from([0u8, 0, 0, 2]).into();
-    // a's low limb is huge but b's high limb is bigger — b > a wins.
     assert_eq!(b.ct_gt(&a).unwrap_u8(), 1);
     assert_eq!(a.ct_gt(&b).unwrap_u8(), 0);
+}
+
+#[test]
+fn ct_compare_propagates_borrow_through_equal_limbs() {
+    let a: FixedUInt<u8, 4, Ct> = FixedUInt::<u8, 4, Nct>::from([1, 0, 255, 0]).into();
+    let b: FixedUInt<u8, 4, Ct> = FixedUInt::<u8, 4, Nct>::from([0, 0, 255, 0]).into();
+    assert_eq!(a.ct_gt(&b).unwrap_u8(), 1);
+    assert_eq!(b.ct_gt(&a).unwrap_u8(), 0);
 }
 
 #[test]
