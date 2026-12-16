@@ -10,9 +10,8 @@ use const_num_traits::{
 };
 
 c0nst::c0nst! {
-    // Inline the four by-value wrappers so callers can reuse operand storage.
-    // At opt-level="z" on Thumb, an out-of-line wrapper can copy the whole
-    // array both into and out of a temporary around the shared limb loop.
+    // Inline the four by-value wrappers so callers can reuse operand storage
+    // and avoid copying the limb array into and out of a temporary.
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> OverflowingAdd for FixedUInt<T, N, P> {
         type Output = FixedUInt<T, N, P>;
         #[inline(always)]
