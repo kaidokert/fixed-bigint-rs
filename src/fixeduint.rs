@@ -332,9 +332,23 @@ impl<T: MachineWord + subtle::ConditionallySelectable, const N: usize>
     subtle::ConditionallySelectable for FixedUInt<T, N, Ct>
 {
     fn conditional_select(a: &Self, b: &Self, choice: subtle::Choice) -> Self {
-        FixedUInt::from_array(core::array::from_fn(|i| {
-            T::conditional_select(&a.array[i], &b.array[i], choice)
-        }))
+        let select = |i: usize| T::conditional_select(&a.array[i], &b.array[i], choice);
+        // Eight u32 limbs hold a 256-bit field element. At opt-level "z"
+        // on Thumb, explicit stores let LLVM write into the return buffer
+        // and elide both the initial clear and a final array copy.
+        if N == 8 && core::mem::size_of::<T>() == 4 {
+            let mut out = <Self as ConstZero>::ZERO;
+            out.array[0] = select(0);
+            out.array[1] = select(1);
+            out.array[2] = select(2);
+            out.array[3] = select(3);
+            out.array[4] = select(4);
+            out.array[5] = select(5);
+            out.array[6] = select(6);
+            out.array[7] = select(7);
+            return out;
+        }
+        Self::from_array(core::array::from_fn(select))
     }
 }
 
