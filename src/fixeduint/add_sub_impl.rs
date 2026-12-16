@@ -10,8 +10,12 @@ use const_num_traits::{
 };
 
 c0nst::c0nst! {
+    // Inline the four by-value wrappers so callers can reuse operand storage.
+    // At opt-level="z" on Thumb, an out-of-line wrapper can copy the whole
+    // array both into and out of a temporary around the shared limb loop.
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> OverflowingAdd for FixedUInt<T, N, P> {
         type Output = FixedUInt<T, N, P>;
+        #[inline(always)]
         fn overflowing_add(self, other: Self) -> (Self, bool) {
             let mut ret = self;
             let overflow = add_impl(&mut ret.array, &other.array);
@@ -21,6 +25,7 @@ c0nst::c0nst! {
 
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> OverflowingSub for FixedUInt<T, N, P> {
         type Output = FixedUInt<T, N, P>;
+        #[inline(always)]
         fn overflowing_sub(self, other: Self) -> (Self, bool) {
             let mut ret = self;
             let overflow = sub_impl(&mut ret.array, &other.array);
@@ -30,6 +35,7 @@ c0nst::c0nst! {
 
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> WrappingAdd for FixedUInt<T, N, P> {
         type Output = FixedUInt<T, N, P>;
+        #[inline(always)]
         fn wrapping_add(self, other: Self) -> Self {
             <Self as OverflowingAdd>::overflowing_add(self, other).0
         }
@@ -37,6 +43,7 @@ c0nst::c0nst! {
 
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> WrappingSub for FixedUInt<T, N, P> {
         type Output = FixedUInt<T, N, P>;
+        #[inline(always)]
         fn wrapping_sub(self, other: Self) -> Self {
             <Self as OverflowingSub>::overflowing_sub(self, other).0
         }
