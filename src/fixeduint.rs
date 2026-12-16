@@ -362,17 +362,17 @@ impl<T: MachineWord + subtle::ConstantTimeEq + subtle::ConstantTimeGreater, cons
     subtle::ConstantTimeGreater for FixedUInt<T, N, Ct>
 {
     fn ct_gt(&self, other: &Self) -> subtle::Choice {
-        let mut gt = subtle::Choice::from(0u8);
-        let mut undecided = subtle::Choice::from(1u8);
-        let mut i = N;
-        while i > 0 {
-            i -= 1;
-            let gt_here = self.array[i].ct_gt(&other.array[i]);
-            let eq_here = self.array[i].ct_eq(&other.array[i]);
-            gt |= undecided & gt_here;
-            undecided &= eq_here;
+        // self + !other carries out of the full width exactly when self > other.
+        // Widen each sum so its carry is a shift, even for sub-word limbs.
+        let mut carry = T::DoubleWord::ZERO;
+        let mut i = 0;
+        while i < N {
+            let sum = self.array[i].to_double() + (!other.array[i]).to_double() + carry;
+            carry = sum >> Self::WORD_BITS;
+            i += 1;
         }
-        gt
+        // The carry is already 0 or 1. Comparing it with zero can introduce a branch.
+        subtle::Choice::from(T::from_double(carry).to_le_bytes().as_ref()[0])
     }
 }
 

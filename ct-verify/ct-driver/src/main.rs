@@ -12,13 +12,15 @@ fn main() -> ExitCode {
         .parent()
         .and_then(Path::parent)
         .expect("repository root");
+    // Match the workspace release profile when Cargo has no environment override.
+    let opt = std::env::var("CARGO_PROFILE_RELEASE_OPT_LEVEL").unwrap_or_else(|_| "z".into());
     // Per-limb loops over public bounds leave their allowlisted helper and
     // land in fixtures once inlined (routine at opt-level "s"); accept those
     // structurally rather than by symbol.
     let targets: Vec<_> = target::TARGETS
         .iter()
         .map(|&policy| Surface {
-            policy,
+            policy: target::for_opt_level(policy, &opt),
             counted_loops: true,
             excluded_fixtures: target::excluded_fixtures(policy.triple),
         })

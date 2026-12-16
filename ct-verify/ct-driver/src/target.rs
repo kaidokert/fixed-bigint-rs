@@ -133,6 +133,31 @@ pub const TARGETS: &[TargetSpec] = &[
     },
 ];
 
+// At opt-level z these backends test the public limb count at loop entry.
+// The counted-loop matcher misses the forward exit on Thumb and RISC-V
+// and the split counter on AVR. Keep scanning the helper at s, where
+// materializing the final carry as a bool has introduced value branches.
+pub fn for_opt_level(mut target: TargetSpec, opt: &str) -> TargetSpec {
+    if opt == "z"
+        && matches!(
+            target.triple,
+            "thumbv7em-none-eabi"
+                | "thumbv7m-none-eabi"
+                | "riscv32imc-unknown-none-elf"
+                | "riscv32imac-unknown-none-elf"
+                | "avr-none"
+        )
+    {
+        static Z_LOOP_HELPERS: std::sync::LazyLock<Vec<&str>> = std::sync::LazyLock::new(|| {
+            let mut helpers = HELPER_ALLOWLIST.to_vec();
+            helpers.push(r"fixed_bigint\.\.fixeduint\.\.FixedUInt.*subtle\.\.ConstantTimeGreater\$GT\$5ct_gt");
+            helpers
+        });
+        target.allowed_helpers = &Z_LOOP_HELPERS;
+    }
+    target
+}
+
 /// Per-helper allowlist shared across every backend.
 ///
 /// Sharing is intentional: each entry's CT-safety reasoning is
@@ -250,7 +275,6 @@ const HELPER_ALLOWLIST: &[&str] = &[
     // mangling the bitwise / num_traits impls above use.
     r"fixed_bigint\.\.fixeduint\.\.FixedUInt.*subtle\.\.ConditionallySelectable",
     r"fixed_bigint\.\.fixeduint\.\.FixedUInt.*subtle\.\.ConstantTimeEq",
-    r"fixed_bigint\.\.fixeduint\.\.FixedUInt.*subtle\.\.ConstantTimeGreater",
     // subtle's primitive u32 ct_gt: loop bound is u32::BITS = 32.
     r"\$LT\$u32\$u20\$as\$u20\$subtle\.\.ConstantTimeGreater\$GT\$5ct_gt",
     // subtle's slice `<[T] as ConstantTimeEq>::ct_eq`: iterates the
