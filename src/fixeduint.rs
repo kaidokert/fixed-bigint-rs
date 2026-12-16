@@ -379,6 +379,11 @@ impl<T: MachineWord + subtle::ConstantTimeEq + subtle::ConstantTimeGreater, cons
 impl<T: MachineWord + subtle::ConstantTimeEq + subtle::ConstantTimeGreater, const N: usize>
     subtle::ConstantTimeLess for FixedUInt<T, N, Ct>
 {
+    #[inline]
+    fn ct_lt(&self, other: &Self) -> subtle::Choice {
+        // The default also scans every limb for equality. One reversed comparison suffices.
+        subtle::ConstantTimeGreater::ct_gt(other, self)
+    }
 }
 
 const LONGEST_WORD_IN_BITS: usize = 128;
