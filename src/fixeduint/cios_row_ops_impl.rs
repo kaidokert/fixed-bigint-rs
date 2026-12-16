@@ -27,7 +27,7 @@ use const_num_traits::{CarryingAdd, CarryingMul, ConstZero, Personality, Persona
 // At opt-level="z", LLVM can outline the CT multiply-add into a call
 // per limb. Using slices lets different widths share one loop per word
 // type, with one call per row. Both slices have the same public length N.
-// The Nct path benefits from keeping N visible to the optimizer.
+// Keep N visible for the variable-time path and common fixed widths.
 #[inline(never)]
 fn accumulate<T>(scalar: T, factors: &[T], words: &mut [T], mut carry: T) -> T
 where
@@ -58,6 +58,45 @@ where
     carry
 }
 
+// Multiplication and reduction both visit limbs 1..N in order. Size
+// optimization can leave a loop branch and index arithmetic on every
+// multiply-add, repeated N times per product. Spell out the common
+// 32-bit rows so the compiler can use constant offsets throughout.
+macro_rules! row_tail {
+    ($step:ident, $word:ty, $n:ident) => {{
+        if short_row::<$word, $n>() {
+            $step!(1);
+            $step!(2);
+            $step!(3);
+            $step!(4);
+            $step!(5);
+            $step!(6);
+            $step!(7);
+            if $n >= 12 {
+                $step!(8);
+                $step!(9);
+                $step!(10);
+                $step!(11);
+            }
+            if $n == 16 {
+                $step!(12);
+                $step!(13);
+                $step!(14);
+                $step!(15);
+            }
+        } else {
+            for j in 1..$n {
+                $step!(j);
+            }
+        }
+    }};
+}
+
+#[inline(always)]
+fn short_row<T, const N: usize>() -> bool {
+    core::mem::size_of::<T>() == 4 && matches!(N, 8 | 12 | 16)
+}
+
 impl<T, const N: usize, P: Personality> modmath_cios::CiosRowOps for FixedUInt<T, N, P>
 where
     T: MachineWord + CarryingMul<Unsigned = T, Output = T> + CarryingAdd<Output = T>,
@@ -83,18 +122,26 @@ where
 
     /// `acc += scalar * multiplicand`. Returns the carry-out word.
     fn mul_acc_row(scalar: T, multiplicand: &Self, acc: &mut Self, carry_in: T) -> T {
-        if matches!(P::TAG, PersonalityTag::Ct) {
+        if matches!(P::TAG, PersonalityTag::Ct) && !short_row::<T, N>() {
             return accumulate(scalar, &multiplicand.array, &mut acc.array, carry_in);
         }
         let mut carry = carry_in;
-        let mut j = 0;
-        while j < N {
-            let (lo, hi) =
-                CarryingMul::carrying_mul_add(scalar, multiplicand.array[j], acc.array[j], carry);
-            acc.array[j] = lo;
-            carry = hi;
-            j += 1;
+        macro_rules! step {
+            ($j:expr) => {{
+                let (lo, hi) = CarryingMul::carrying_mul_add(
+                    scalar,
+                    multiplicand.array[$j],
+                    acc.array[$j],
+                    carry,
+                );
+                acc.array[$j] = lo;
+                carry = hi;
+            }};
         }
+        if N != 0 {
+            step!(0);
+        }
+        row_tail!(step, T, N);
         carry
     }
 
@@ -112,21 +159,22 @@ where
         );
 
         // Remaining words: shift down by one position.
-        if matches!(P::TAG, PersonalityTag::Ct) {
+        if matches!(P::TAG, PersonalityTag::Ct) && !short_row::<T, N>() {
             carry = shift(scalar, &multiplicand.array, &mut acc.array, carry);
         } else {
-            let mut j = 1;
-            while j < N {
-                let (lo, hi) = CarryingMul::carrying_mul_add(
-                    scalar,
-                    multiplicand.array[j],
-                    acc.array[j],
-                    carry,
-                );
-                acc.array[j - 1] = lo;
-                carry = hi;
-                j += 1;
+            macro_rules! step {
+                ($j:expr) => {{
+                    let (lo, hi) = CarryingMul::carrying_mul_add(
+                        scalar,
+                        multiplicand.array[$j],
+                        acc.array[$j],
+                        carry,
+                    );
+                    acc.array[$j - 1] = lo;
+                    carry = hi;
+                }};
             }
+            row_tail!(step, T, N);
         }
 
         // Fold acc_hi + carry into acc[N-1].
@@ -224,6 +272,38 @@ mod tests {
 
         assert_eq!(acc_n.array, acc_c.array);
         assert_eq!(ov_n, ov_c);
+    }
+
+    #[test]
+    fn unrolled_rows_match_slice_kernels() {
+        fn check<const N: usize>() {
+            let scalar = 0xfedc_ba98;
+            let factors = FixedUInt::<u32, N, Ct>::from_array(core::array::from_fn(|i| {
+                0x1234_5678_u32.wrapping_mul(i as u32 + 1)
+            }));
+            let mut acc = FixedUInt::<u32, N, Ct>::from_array([u32::MAX; N]);
+            let mut expected = acc.array;
+            let carry = super::accumulate(scalar, &factors.array, &mut expected, 17);
+            assert_eq!(
+                CiosRowOps::mul_acc_row(scalar, &factors, &mut acc, 17),
+                carry
+            );
+            assert_eq!(acc.array, expected);
+
+            let high = super::accumulate(scalar, &factors.array, &mut expected, 0);
+            expected.rotate_left(1);
+            let (top, overflow) = high.overflowing_add(carry);
+            expected[N - 1] = top;
+            assert_eq!(
+                CiosRowOps::mul_acc_shift_row(scalar, &factors, &mut acc, carry),
+                u32::from(overflow)
+            );
+            assert_eq!(acc.array, expected);
+        }
+
+        check::<8>();
+        check::<12>();
+        check::<16>();
     }
 
     #[test]
