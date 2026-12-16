@@ -278,7 +278,7 @@ fn ct_compare_high_limb_outweighs_low_limb() {
 }
 
 #[test]
-fn ct_compare_propagates_borrow_through_equal_limbs() {
+fn ct_compare_propagates_carry_through_equal_limbs() {
     let a: FixedUInt<u8, 4, Ct> = FixedUInt::<u8, 4, Nct>::from([1, 0, 255, 0]).into();
     let b: FixedUInt<u8, 4, Ct> = FixedUInt::<u8, 4, Nct>::from([0, 0, 255, 0]).into();
     assert_eq!(a.ct_gt(&b).unwrap_u8(), 1);

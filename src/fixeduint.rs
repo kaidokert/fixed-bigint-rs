@@ -362,13 +362,16 @@ impl<T: MachineWord + subtle::ConstantTimeEq + subtle::ConstantTimeGreater, cons
     subtle::ConstantTimeGreater for FixedUInt<T, N, Ct>
 {
     fn ct_gt(&self, other: &Self) -> subtle::Choice {
-        // Subtract from other, least significant limb first. The final borrow
-        // is set exactly when other < self.
-        let mut borrow = false;
-        for i in 0..N {
-            borrow = BorrowingSub::borrowing_sub(other.array[i], self.array[i], borrow).1;
+        // self + !other carries out of the full width exactly when self > other.
+        // Widen each sum so its carry is a shift, even for sub-word limbs.
+        let mut carry = T::DoubleWord::ZERO;
+        let mut i = 0;
+        while i < N {
+            let sum = self.array[i].to_double() + (!other.array[i]).to_double() + carry;
+            carry = sum >> Self::WORD_BITS;
+            i += 1;
         }
-        subtle::Choice::from(borrow as u8)
+        subtle::Choice::from((carry != T::DoubleWord::ZERO) as u8)
     }
 }
 
