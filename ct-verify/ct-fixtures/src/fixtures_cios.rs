@@ -47,6 +47,8 @@ macro_rules! emit_cios_mul_acc_row {
 }
 emit_cios_mul_acc_row!(ct_fix__C__cios_mul_acc_row__u8__N16, u8, 16);
 emit_cios_mul_acc_row!(ct_fix__C__cios_mul_acc_row__u32__N4, u32, 4);
+emit_cios_mul_acc_row!(ct_fix__C__cios_mul_acc_row__u32__N8, u32, 8);
+emit_cios_mul_acc_row!(ct_fix__C__cios_mul_acc_row__u32__N12, u32, 12);
 emit_cios_mul_acc_row!(ct_fix__C__cios_mul_acc_row__u32__N16, u32, 16);
 emit_cios_mul_acc_row!(ct_fix__C__cios_mul_acc_row__u64__N4, u64, 4);
 
@@ -78,6 +80,8 @@ macro_rules! emit_cios_mul_acc_shift_row {
 }
 emit_cios_mul_acc_shift_row!(ct_fix__C__cios_mul_acc_shift_row__u8__N16, u8, 16);
 emit_cios_mul_acc_shift_row!(ct_fix__C__cios_mul_acc_shift_row__u32__N4, u32, 4);
+emit_cios_mul_acc_shift_row!(ct_fix__C__cios_mul_acc_shift_row__u32__N8, u32, 8);
+emit_cios_mul_acc_shift_row!(ct_fix__C__cios_mul_acc_shift_row__u32__N12, u32, 12);
 emit_cios_mul_acc_shift_row!(ct_fix__C__cios_mul_acc_shift_row__u32__N16, u32, 16);
 emit_cios_mul_acc_shift_row!(ct_fix__C__cios_mul_acc_shift_row__u64__N4, u64, 4);
 
