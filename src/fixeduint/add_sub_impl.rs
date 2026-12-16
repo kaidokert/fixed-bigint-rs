@@ -9,7 +9,48 @@ use const_num_traits::{
     PersonalityTag, SaturatingAdd, SaturatingSub, WrappingAdd, WrappingSub, Zero,
 };
 
+// Each constant offset lets the compiler write directly to the result
+// without an intermediate copy of the left operand. Keep this separate
+// from overflowing operations so the final carry can be discarded.
+macro_rules! wrapping_words {
+    ($a:ident, $b:ident, $op:path) => {{
+        let mut out = <Self as ConstZero>::ZERO;
+        let mut carry = false;
+        macro_rules! limb {
+            ($i:literal) => {
+                (out.array[$i], carry) = $op($a.array[$i], $b.array[$i], carry);
+            };
+        }
+        limb!(0);
+        limb!(1);
+        limb!(2);
+        limb!(3);
+        limb!(4);
+        limb!(5);
+        limb!(6);
+        limb!(7);
+        if N == 12 {
+            limb!(8);
+            limb!(9);
+            limb!(10);
+            limb!(11);
+        }
+        let _ = carry;
+        out
+    }};
+}
+
 c0nst::c0nst! {
+    c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> FixedUInt<T, N, P> {
+        fn wrap_add_words(a: &Self, b: &Self) -> Self {
+            wrapping_words!(a, b, const_num_traits::CarryingAdd::carrying_add)
+        }
+
+        fn wrap_sub_words(a: &Self, b: &Self) -> Self {
+            wrapping_words!(a, b, const_num_traits::BorrowingSub::borrowing_sub)
+        }
+    }
+
     // Inline the four by-value wrappers so callers can reuse operand storage
     // and avoid copying the limb array into and out of a temporary.
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> OverflowingAdd for FixedUInt<T, N, P> {
@@ -36,7 +77,11 @@ c0nst::c0nst! {
         type Output = FixedUInt<T, N, P>;
         #[inline(always)]
         fn wrapping_add(self, other: Self) -> Self {
-            <Self as OverflowingAdd>::overflowing_add(self, other).0
+            if matches!(N, 8 | 12) && core::mem::size_of::<T>() == 4 {
+                Self::wrap_add_words(&self, &other)
+            } else {
+                <Self as OverflowingAdd>::overflowing_add(self, other).0
+            }
         }
     }
 
@@ -44,7 +89,11 @@ c0nst::c0nst! {
         type Output = FixedUInt<T, N, P>;
         #[inline(always)]
         fn wrapping_sub(self, other: Self) -> Self {
-            <Self as OverflowingSub>::overflowing_sub(self, other).0
+            if matches!(N, 8 | 12) && core::mem::size_of::<T>() == 4 {
+                Self::wrap_sub_words(&self, &other)
+            } else {
+                <Self as OverflowingSub>::overflowing_sub(self, other).0
+            }
         }
     }
 
@@ -399,6 +448,29 @@ mod tests {
     use const_num_traits::{
         CheckedAdd, CheckedSub, OverflowingAdd, OverflowingSub, WrappingAdd, WrappingSub,
     };
+
+    #[test]
+    fn wrapping_words_match_overflowing_results() {
+        fn check<const N: usize>() {
+            let max = FixedUInt::<u32, N, const_num_traits::Ct>::from_array([u32::MAX; N]);
+            let one = FixedUInt::from(1u32);
+            let zero = FixedUInt::from(0u32);
+            let pattern = FixedUInt::from_array(core::array::from_fn(|i| 1u32 << i));
+            for (a, b) in [(max, one), (zero, one), (pattern, max), (max, pattern)] {
+                assert_eq!(
+                    WrappingAdd::wrapping_add(a, b),
+                    OverflowingAdd::overflowing_add(a, b).0
+                );
+                assert_eq!(
+                    WrappingSub::wrapping_sub(a, b),
+                    OverflowingSub::overflowing_sub(a, b).0
+                );
+            }
+        }
+
+        check::<8>();
+        check::<12>();
+    }
 
     c0nst::c0nst! {
         /// Test wrapper for OverflowingAdd
