@@ -34,8 +34,6 @@ c0nst::c0nst! {
 
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> BorrowingSub for FixedUInt<T, N, P> {
         type Output = FixedUInt<T, N, P>;
-        // Let the caller consume the limbs and borrow without copying the tuple.
-        #[inline(always)]
         fn borrowing_sub(self, rhs: Self, mut borrow: bool) -> (Self, bool) {
             let array = sub_with_borrow(&self.array, &rhs.array, &mut borrow);
             (Self::from_array(array), borrow)

@@ -293,9 +293,7 @@ c0nst::c0nst! {
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> WrappingSub for &FixedUInt<T, N, P> {
         type Output = FixedUInt<T, N, P>;
         fn wrapping_sub(self, other: Self) -> FixedUInt<T, N, P> {
-            let mut borrow = false;
-            let array = sub_with_borrow(&self.array, &other.array, &mut borrow);
-            FixedUInt::from_array(array)
+            <Self as OverflowingSub>::overflowing_sub(self, other).0
         }
     }
 
