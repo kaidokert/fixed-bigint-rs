@@ -159,6 +159,8 @@ macro_rules! emit_borrowing_sub {
 }
 emit_borrowing_sub!(ct_fix__C__borrowing_sub__u8__N16, u8, 16);
 emit_borrowing_sub!(ct_fix__C__borrowing_sub__u32__N4, u32, 4);
+emit_borrowing_sub!(ct_fix__C__borrowing_sub__u32__N8, u32, 8);
+emit_borrowing_sub!(ct_fix__C__borrowing_sub__u32__N12, u32, 12);
 emit_borrowing_sub!(ct_fix__C__borrowing_sub__u32__N16, u32, 16);
 emit_borrowing_sub!(ct_fix__C__borrowing_sub__u64__N4, u64, 4);
 

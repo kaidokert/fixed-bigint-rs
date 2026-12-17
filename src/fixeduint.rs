@@ -719,14 +719,16 @@ c0nst::c0nst! {
         (result, carry)
     }
 
-    /// Mirror of `add_with_carry` for subtraction.
+    /// Subtract with a borrow bit passed in and out separately. Returning
+    /// only the limbs lets the caller use the difference directly without
+    /// copying it out of an array-and-flag tuple.
     pub(crate) c0nst fn sub_with_borrow<T: [c0nst] ConstMachineWord, const N: usize>(
         a: &[T; N],
         b: &[T; N],
-        borrow_in: bool,
-    ) -> ([T; N], bool) {
+        borrow_io: &mut bool,
+    ) -> [T; N] {
         let mut result = [T::zero(); N];
-        let mut borrow = borrow_in;
+        let mut borrow = *borrow_io;
         let mut i = 0usize;
         while i < N {
             let (diff, br) = BorrowingSub::borrowing_sub(a[i], b[i], borrow);
@@ -734,7 +736,8 @@ c0nst::c0nst! {
             borrow = br;
             i += 1;
         }
-        (result, borrow)
+        *borrow_io = borrow;
+        result
     }
 
     /// In-place limb-wise add, no carry-in. Same per-limb primitive

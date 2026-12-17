@@ -195,7 +195,8 @@ c0nst::c0nst! {
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> core::ops::Sub<FixedUInt<T, N, P>> for &FixedUInt<T, N, P> {
         type Output = FixedUInt<T, N, P>;
         fn sub(self, other: FixedUInt<T, N, P>) -> Self::Output {
-            let (array, borrow) = sub_with_borrow(&self.array, &other.array, false);
+            let mut borrow = false;
+            let array = sub_with_borrow(&self.array, &other.array, &mut borrow);
             maybe_panic_if::<P>(borrow, PanicReason::Sub);
             FixedUInt::from_array(array)
         }
@@ -275,7 +276,8 @@ c0nst::c0nst! {
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> OverflowingSub for &FixedUInt<T, N, P> {
         type Output = FixedUInt<T, N, P>;
         fn overflowing_sub(self, other: Self) -> (FixedUInt<T, N, P>, bool) {
-            let (array, borrow) = sub_with_borrow(&self.array, &other.array, false);
+            let mut borrow = false;
+            let array = sub_with_borrow(&self.array, &other.array, &mut borrow);
             (FixedUInt::from_array(array), borrow)
         }
     }
@@ -291,7 +293,8 @@ c0nst::c0nst! {
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> WrappingSub for &FixedUInt<T, N, P> {
         type Output = FixedUInt<T, N, P>;
         fn wrapping_sub(self, other: Self) -> FixedUInt<T, N, P> {
-            let (array, _borrow) = sub_with_borrow(&self.array, &other.array, false);
+            let mut borrow = false;
+            let array = sub_with_borrow(&self.array, &other.array, &mut borrow);
             FixedUInt::from_array(array)
         }
     }
