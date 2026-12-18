@@ -740,8 +740,8 @@ c0nst::c0nst! {
         result
     }
 
-    /// Build eight or twelve 32-bit limbs directly. Size-optimized builds can
-    /// keep the initial zero fill even when every limb is overwritten.
+    /// Build eight, twelve or sixteen 32-bit limbs directly. Size-optimized
+    /// builds can keep the initial zero fill even when every limb is overwritten.
     c0nst fn sub_with_borrow_unrolled<T: [c0nst] ConstMachineWord, const N: usize>(
         a: &[T; N],
         b: &[T; N],
@@ -769,6 +769,16 @@ c0nst::c0nst! {
                 limb!(0), limb!(1), limb!(2), limb!(3),
                 limb!(4), limb!(5), limb!(6), limb!(7),
                 limb!(8), limb!(9), limb!(10), limb!(11),
+            ];
+            *borrow_io = borrow;
+            return *result.first_chunk::<N>().unwrap();
+        }
+        if N == 16 && core::mem::size_of::<T>() == 4 {
+            let result = [
+                limb!(0), limb!(1), limb!(2), limb!(3),
+                limb!(4), limb!(5), limb!(6), limb!(7),
+                limb!(8), limb!(9), limb!(10), limb!(11),
+                limb!(12), limb!(13), limb!(14), limb!(15),
             ];
             *borrow_io = borrow;
             return *result.first_chunk::<N>().unwrap();
