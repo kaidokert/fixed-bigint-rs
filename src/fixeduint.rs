@@ -740,6 +740,51 @@ c0nst::c0nst! {
         result
     }
 
+    /// `sub_with_borrow` with the common 32-bit widths written out limb by limb.
+    /// At `s` and `z` the loop stays rolled and the result is cleared before it
+    /// is filled. With each limb a separate store the clear is dropped. This
+    /// backs `BorrowingSub`, the final subtraction of every Montgomery product.
+    pub(crate) c0nst fn sub_with_borrow_unrolled<T: [c0nst] ConstMachineWord, const N: usize>(
+        a: &[T; N],
+        b: &[T; N],
+        borrow_io: &mut bool,
+    ) -> [T; N] {
+        if !(core::mem::size_of::<T>() == 4 && (N == 8 || N == 12 || N == 16)) {
+            return sub_with_borrow(a, b, borrow_io);
+        }
+        let mut result = [T::zero(); N];
+        let mut borrow = *borrow_io;
+        macro_rules! limb {
+            ($i:expr) => {{
+                let (diff, br) = BorrowingSub::borrowing_sub(a[$i], b[$i], borrow);
+                result[$i] = diff;
+                borrow = br;
+            }};
+        }
+        limb!(0);
+        limb!(1);
+        limb!(2);
+        limb!(3);
+        limb!(4);
+        limb!(5);
+        limb!(6);
+        limb!(7);
+        if N >= 12 {
+            limb!(8);
+            limb!(9);
+            limb!(10);
+            limb!(11);
+        }
+        if N == 16 {
+            limb!(12);
+            limb!(13);
+            limb!(14);
+            limb!(15);
+        }
+        *borrow_io = borrow;
+        result
+    }
+
     /// In-place limb-wise add, no carry-in. Same per-limb primitive
     /// (`CarryingAdd::carrying_add`) as `add_with_carry`, just writing
     /// directly to `target` to avoid a stack-allocated temp array that
