@@ -740,6 +740,33 @@ c0nst::c0nst! {
         result
     }
 
+    /// Build the eight 32-bit limbs directly. Size-optimized builds can keep
+    /// the initial zero fill even when every limb is overwritten.
+    c0nst fn sub_with_borrow_unrolled<T: [c0nst] ConstMachineWord, const N: usize>(
+        a: &[T; N],
+        b: &[T; N],
+        borrow_io: &mut bool,
+    ) -> [T; N] {
+        let mut borrow = *borrow_io;
+        macro_rules! limb {
+            ($i:expr) => {{
+                let (diff, br) = BorrowingSub::borrowing_sub(a[$i], b[$i], borrow);
+                borrow = br;
+                diff
+            }};
+        }
+        if N == 8 && core::mem::size_of::<T>() == 4 {
+            let result = [
+                limb!(0), limb!(1), limb!(2), limb!(3),
+                limb!(4), limb!(5), limb!(6), limb!(7),
+            ];
+            *borrow_io = borrow;
+            // N is 8 here, so the chunk is the entire array.
+            return *result.first_chunk::<N>().unwrap();
+        }
+        sub_with_borrow(a, b, borrow_io)
+    }
+
     /// In-place limb-wise add, no carry-in. Same per-limb primitive
     /// (`CarryingAdd::carrying_add`) as `add_with_carry`, just writing
     /// directly to `target` to avoid a stack-allocated temp array that
