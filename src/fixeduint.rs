@@ -740,13 +740,57 @@ c0nst::c0nst! {
         result
     }
 
-    /// Build eight, twelve or sixteen 32-bit limbs directly. Size-optimized
-    /// builds can keep the initial zero fill even when every limb is overwritten.
+    // For 32-bit limbs, a + !b + (1 - borrow) fits in 33 bits.
+    // Bit 32 is set exactly when the subtraction needs no outgoing borrow.
+    #[inline(always)]
+    c0nst fn sub_limb_wide<T: [c0nst] ConstMachineWord>(
+        a: T, b: T, carry: &mut T::ConstDoubleWord,
+    ) -> T {
+        let sum = a.to_double() + (!b).to_double() + *carry;
+        *carry = sum >> 32usize;
+        T::from_double(sum)
+    }
+
+    // Share the high eight limbs of the twelve-limb case with the eight-limb case.
+    c0nst fn sub_eight<T: [c0nst] ConstMachineWord>(
+        a: &[T; 8], b: &[T; 8], borrow_io: &mut bool,
+    ) -> [T; 8] {
+        let mut carry = <T as From<u8>>::from((!*borrow_io) as u8).to_double();
+        let mut result = *a;
+        result[0] = sub_limb_wide(a[0], b[0], &mut carry);
+        result[1] = sub_limb_wide(a[1], b[1], &mut carry);
+        result[2] = sub_limb_wide(a[2], b[2], &mut carry);
+        result[3] = sub_limb_wide(a[3], b[3], &mut carry);
+        result[4] = sub_limb_wide(a[4], b[4], &mut carry);
+        result[5] = sub_limb_wide(a[5], b[5], &mut carry);
+        result[6] = sub_limb_wide(a[6], b[6], &mut carry);
+        result[7] = sub_limb_wide(a[7], b[7], &mut carry);
+        *borrow_io = carry == T::zero().to_double();
+        result
+    }
+
     c0nst fn sub_with_borrow_unrolled<T: [c0nst] ConstMachineWord, const N: usize>(
         a: &[T; N],
         b: &[T; N],
         borrow_io: &mut bool,
     ) -> [T; N] {
+        if N == 8 && core::mem::size_of::<T>() == 4 {
+            let result = sub_eight(a.first_chunk().unwrap(), b.first_chunk().unwrap(), borrow_io);
+            return *result.first_chunk::<N>().unwrap();
+        }
+        if N == 12 && core::mem::size_of::<T>() == 4 {
+            let mut carry = <T as From<u8>>::from((!*borrow_io) as u8).to_double();
+            let mut result = *a;
+            result[0] = sub_limb_wide(a[0], b[0], &mut carry);
+            result[1] = sub_limb_wide(a[1], b[1], &mut carry);
+            result[2] = sub_limb_wide(a[2], b[2], &mut carry);
+            result[3] = sub_limb_wide(a[3], b[3], &mut carry);
+            *borrow_io = carry == T::zero().to_double();
+            *result.last_chunk_mut().unwrap() = sub_eight(
+                a.last_chunk().unwrap(), b.last_chunk().unwrap(), borrow_io,
+            );
+            return result;
+        }
         let mut borrow = *borrow_io;
         macro_rules! limb {
             ($i:expr) => {{
@@ -754,24 +798,6 @@ c0nst::c0nst! {
                 borrow = br;
                 diff
             }};
-        }
-        if N == 8 && core::mem::size_of::<T>() == 4 {
-            let result = [
-                limb!(0), limb!(1), limb!(2), limb!(3),
-                limb!(4), limb!(5), limb!(6), limb!(7),
-            ];
-            *borrow_io = borrow;
-            // N matches the literal's length here, so the chunk is the entire array.
-            return *result.first_chunk::<N>().unwrap();
-        }
-        if N == 12 && core::mem::size_of::<T>() == 4 {
-            let result = [
-                limb!(0), limb!(1), limb!(2), limb!(3),
-                limb!(4), limb!(5), limb!(6), limb!(7),
-                limb!(8), limb!(9), limb!(10), limb!(11),
-            ];
-            *borrow_io = borrow;
-            return *result.first_chunk::<N>().unwrap();
         }
         if N == 16 && core::mem::size_of::<T>() == 4 {
             let result = [
