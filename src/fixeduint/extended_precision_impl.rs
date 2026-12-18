@@ -343,6 +343,7 @@ mod tests {
     #[test]
     fn test_borrowing_sub_matches_loop() {
         borrowing_sub_matches_loop::<8>();
+        borrowing_sub_matches_loop::<12>();
         borrowing_sub_matches_loop::<7>();
     }
 
