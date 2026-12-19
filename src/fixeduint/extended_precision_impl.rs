@@ -17,7 +17,7 @@
 //! These operations expose carry/borrow inputs and outputs, and widening
 //! multiplication, useful for implementing arbitrary-precision arithmetic.
 
-use super::{FixedUInt, MachineWord, add_with_carry, sub_with_borrow};
+use super::{FixedUInt, MachineWord, add_with_carry, sub_with_borrow_unrolled};
 use crate::machineword::ConstMachineWord;
 use const_num_traits::{
     BorrowingSub, Bounded, CarryingAdd, CarryingMul, Personality, PersonalityTag, PrimInt, Zero,
@@ -35,7 +35,7 @@ c0nst::c0nst! {
     c0nst impl<T: [c0nst] ConstMachineWord + MachineWord, const N: usize, P: Personality> BorrowingSub for FixedUInt<T, N, P> {
         type Output = FixedUInt<T, N, P>;
         fn borrowing_sub(self, rhs: Self, mut borrow: bool) -> (Self, bool) {
-            let array = sub_with_borrow(&self.array, &rhs.array, &mut borrow);
+            let array = sub_with_borrow_unrolled(&self.array, &rhs.array, &mut borrow);
             (Self::from_array(array), borrow)
         }
     }
@@ -298,6 +298,54 @@ mod tests {
         let (sum, carry_out) = const_carrying_add(max, max, false);
         assert_eq!(sum, U16::from(0xFFFEu16));
         assert!(carry_out);
+    }
+
+    fn borrowing_sub_matches_loop<const N: usize>() {
+        let mut state = 0x9E37_79B9u32;
+        let mut next = || {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            state
+        };
+        for round in 0..64 {
+            let mut a = [0u32; N];
+            let mut b = [0u32; N];
+            for (x, y) in a.iter_mut().zip(b.iter_mut()) {
+                *x = next();
+                *y = next();
+            }
+            // Equal and all-ones limbs exercise borrow propagation.
+            if round % 4 == 1 {
+                b = a;
+            }
+            if round % 4 == 2 {
+                a = [u32::MAX; N];
+            }
+            for borrow_in in [false, true] {
+                let mut expected_borrow = borrow_in;
+                let expected = super::super::sub_with_borrow(&a, &b, &mut expected_borrow);
+                let (diff, borrow_out) = const_borrowing_sub(
+                    FixedUInt::<u32, N>::from_array(a),
+                    FixedUInt::<u32, N>::from_array(b),
+                    borrow_in,
+                );
+                assert_eq!(
+                    diff.array, expected,
+                    "N={N} round {round} borrow_in {borrow_in}"
+                );
+                assert_eq!(
+                    borrow_out, expected_borrow,
+                    "N={N} round {round} borrow_in {borrow_in}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_borrowing_sub_matches_loop() {
+        borrowing_sub_matches_loop::<8>();
+        borrowing_sub_matches_loop::<12>();
+        borrowing_sub_matches_loop::<16>();
+        borrowing_sub_matches_loop::<7>();
     }
 
     #[test]
